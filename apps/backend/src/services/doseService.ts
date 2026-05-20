@@ -4,6 +4,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { MedicationSchedule, ReminderEvent } from "../domain/models";
 import { validateMedicationSchedule } from "../domain/validation";
 import { transitionReminderStatus, shouldMarkReminderMissed } from "../domain/lifecycle";
+import { calculateExpectedRunOutDate, evaluateThresholdAlerts } from "./refillService";
 
 // ─── Schedule helpers ────────────────────────────────────────────────────────
 
@@ -79,6 +80,14 @@ export async function createSchedule(db: Db, input: CreateScheduleInput): Promis
   }
 
   await db.collection("medication_schedules").insertOne(toScheduleDoc(raw));
+
+  // Recalculate stock run-out
+  const runOut = await calculateExpectedRunOutDate(db, input.medicationId);
+  await db.collection("medications").updateOne(
+    { id: input.medicationId },
+    { $set: { expected_run_out_date: runOut, updated_at_utc: now } }
+  );
+
   return raw;
 }
 
@@ -91,13 +100,29 @@ export async function listSchedules(db: Db, medicationId: string, userId: string
 }
 
 export async function deactivateSchedule(db: Db, scheduleId: string, userId: string): Promise<boolean> {
+  const scheduleDoc = await db.collection("medication_schedules").findOne({ id: scheduleId, user_id: userId });
+  if (!scheduleDoc) return false;
+
+  const medId = String(scheduleDoc.medication_id);
+  const now = new Date().toISOString();
+
   const result = await db
     .collection("medication_schedules")
     .updateOne(
       { id: scheduleId, user_id: userId, is_active: true },
-      { $set: { is_active: false, updated_at_utc: new Date().toISOString() } },
+      { $set: { is_active: false, updated_at_utc: now } },
     );
-  return result.modifiedCount === 1;
+
+  if (result.modifiedCount === 1) {
+    const runOut = await calculateExpectedRunOutDate(db, medId);
+    await db.collection("medications").updateOne(
+      { id: medId },
+      { $set: { expected_run_out_date: runOut, updated_at_utc: now } }
+    );
+    return true;
+  }
+
+  return false;
 }
 
 // ─── Dose Event generation ────────────────────────────────────────────────────
@@ -262,12 +287,22 @@ export async function applyDoseAction(
 
   // If confirmed, decrement stock count
   if (action === "CONFIRM" && existing.payload?.medication_id) {
+    const medId = existing.payload.medication_id;
     await db
       .collection("medications")
       .updateOne(
-        { id: existing.payload.medication_id, stock_count: { $gt: 0 } },
+        { id: medId, stock_count: { $gt: 0 } },
         { $inc: { stock_count: -1 }, $set: { updated_at_utc: nowISO } },
       );
+
+    // Recalculate run-out date and evaluate warnings
+    const newRunOut = await calculateExpectedRunOutDate(db, medId);
+    await db.collection("medications").updateOne(
+      { id: medId },
+      { $set: { expected_run_out_date: newRunOut, updated_at_utc: nowISO } }
+    );
+
+    await evaluateThresholdAlerts(db, userId, medId);
   }
 
   return { ok: true };

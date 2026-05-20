@@ -61,9 +61,22 @@ export interface Medication {
   stockCount?: number;
   refillThreshold?: number;
   refillLeadTimeDays?: number;
+  isCritical?: boolean;
+  expectedRunOutDate?: string;
   isActive: boolean;
   createdAtUtc: string;
   updatedAtUtc: string;
+}
+
+export interface RefillAlert {
+  id: string;
+  medicationId: string;
+  medicationName: string;
+  remainingStock: number;
+  threshold: number;
+  expectedRunOutDate: string;
+  status: "PENDING" | "NOTIFIED" | "RESOLVED";
+  createdAtUtc: string;
 }
 
 export interface MedicationSchedule {
@@ -217,3 +230,19 @@ export const hydrationApi = {
     apiFetch<HydrationLog>("/hydration/log", { method: "POST", body: JSON.stringify({ amountMl, source }) }),
   adherence: (days = 7) => apiFetch<HydrationAdherenceDay[]>(`/hydration/adherence?days=${days}`),
 };
+
+// ─── Refill API ──────────────────────────────────────────────────────────────
+
+export const refillApi = {
+  replenishStock: (id: string, addedQuantity: number) =>
+    apiFetch<Medication>(`/refills/medications/${id}/stock/replenish`, {
+      method: "POST",
+      body: JSON.stringify({ addedQuantity }),
+    }),
+  listActiveAlerts: () => apiFetch<RefillAlert[]>("/refills/active"),
+  acknowledgeAlert: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/refills/${id}/acknowledge`, { method: "POST" }),
+  evaluateEscalations: () =>
+    apiFetch<{ ok: boolean }>("/reminders/evaluate-escalations", { method: "POST" }),
+};
+

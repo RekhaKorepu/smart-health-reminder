@@ -69,12 +69,11 @@ function isTime24h(value: unknown): value is string {
 }
 
 function isTimezone(value: unknown): value is string {
-  // Allow common single-word zones like UTC, GMT, or standard IANA 'Region/City'
-  return (
-    isNonEmptyString(value) &&
-    value.length >= 3 &&
-    value.length <= 64
-  );
+  if (!isNonEmptyString(value)) return false;
+  if (value === "UTC" || value === "GMT") return true;
+  // Reject ambiguous 3-letter timezone abbreviations
+  if (/^[A-Z]{3}$/.test(value)) return false;
+  return value.length >= 3 && value.length <= 64;
 }
 
 function collectAuditIssues(value: Record<string, unknown>, issues: ValidationIssue[]) {
