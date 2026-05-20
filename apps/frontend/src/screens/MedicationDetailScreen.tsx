@@ -10,8 +10,8 @@ import {
   Alert,
 } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
-import { Colors, Spacing, FontSize, FontWeight, Radius, Shadow } from "../theme";
-import { medicationApi, scheduleApi, doseApi } from "../api/client";
+import { Colors, Spacing, FontSize, FontWeight, Radius, Shadow, TouchTarget } from "../theme";
+import { medicationApi, scheduleApi, doseApi, refillApi } from "../api/client";
 import type { Medication, MedicationSchedule, DoseEvent } from "../api/client";
 import { DoseEventCard } from "../components/DoseEventCard";
 import { DoseActionSheet } from "../components/DoseActionSheet";
@@ -124,6 +124,16 @@ export function MedicationDetailScreen() {
     }
   };
 
+  const handleRestock = async (qty: number) => {
+    try {
+      await refillApi.replenishStock(medicationId, qty);
+      await fetchAll();
+      Alert.alert("Success 💊", `Replenished stock by ${qty} units.`);
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to replenish stock.");
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -167,7 +177,9 @@ export function MedicationDetailScreen() {
             </Text>
           </View>
           <View style={styles.heroInfo}>
-            <Text style={styles.heroName}>{medication.name}</Text>
+            <Text style={styles.heroName}>
+              {medication.name} {medication.isCritical ? "🚨" : ""}
+            </Text>
             <Text style={styles.heroDosage}>{medication.dosageText}</Text>
             {medication.instructions && (
               <Text style={styles.heroInstructions}>{medication.instructions}</Text>
@@ -175,6 +187,42 @@ export function MedicationDetailScreen() {
           </View>
         </View>
         <AdherenceRing rate={adherenceRate} />
+      </View>
+
+      {/* Stock Inventory Card */}
+      <View style={styles.stockDetailsCard}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.stockLabel}>📦 Inventory Stock</Text>
+          <Text style={styles.stockText}>
+            Remaining: <Text style={{ fontWeight: FontWeight.bold, color: stockColor }}>{medication.stockCount ?? "Not tracked"}</Text> units
+          </Text>
+          {medication.expectedRunOutDate ? (
+            <Text style={styles.depletionText}>
+              Est. Run-out: <Text style={{ color: Colors.warning, fontWeight: FontWeight.semibold }}>{new Date(medication.expectedRunOutDate).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}</Text>
+            </Text>
+          ) : (
+            <Text style={styles.depletionText}>Est. Run-out: <Text style={{ color: Colors.textMuted }}>No active schedule</Text></Text>
+          )}
+        </View>
+        <TouchableOpacity
+          style={styles.restockBtn}
+          onPress={() => {
+            Alert.alert(
+              "Quick Restock",
+              "Select replenishment pack size:",
+              [
+                { text: "Cancel", style: "cancel" },
+                { text: "➕ 30 units", onPress: () => handleRestock(30) },
+                { text: "➕ 60 units", onPress: () => handleRestock(60) },
+                { text: "➕ 100 units", onPress: () => handleRestock(100) },
+              ],
+              { cancelable: true }
+            );
+          }}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.restockBtnText}>➕ Restock</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Stats row */}
@@ -360,5 +408,44 @@ const styles = StyleSheet.create({
     color: Colors.danger,
     fontSize: FontSize.base,
     fontWeight: FontWeight.semibold,
+  },
+  stockDetailsCard: {
+    backgroundColor: Colors.bgCard,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.base,
+  },
+  stockLabel: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.base,
+    fontWeight: FontWeight.bold,
+    marginBottom: 4,
+  },
+  stockText: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    marginBottom: 2,
+  },
+  depletionText: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.xs,
+  },
+  restockBtn: {
+    backgroundColor: Colors.accent,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: TouchTarget,
+  },
+  restockBtnText: {
+    color: Colors.white,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
   },
 });

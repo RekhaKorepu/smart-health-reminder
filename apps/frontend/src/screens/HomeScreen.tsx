@@ -11,8 +11,8 @@ import {
 import { useFocusEffect } from "@react-navigation/native";
 import { Colors, Spacing, FontSize, FontWeight, Radius, Shadow } from "../theme";
 import { parseISO, compareAsc } from "date-fns";
-import { doseApi, hydrationApi } from "../api/client";
-import type { DoseEvent, HydrationEvent } from "../api/client";
+import { doseApi, hydrationApi, refillApi } from "../api/client";
+import type { DoseEvent, HydrationEvent, RefillAlert } from "../api/client";
 import { DoseEventCard } from "../components/DoseEventCard";
 import { DoseActionSheet } from "../components/DoseActionSheet";
 import { WaterLogSheet } from "../components/WaterLogSheet";
@@ -37,15 +37,17 @@ export function HomeScreen() {
   const [reminders, setReminders] = useState<(DoseEvent | HydrationEvent)[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeRefills, setActiveRefills] = useState<RefillAlert[]>([]);
   const [selectedDose, setSelectedDose] = useState<DoseEvent | null>(null);
   const [logSheetVisible, setLogSheetVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchReminders = useCallback(async () => {
     try {
-      const [doseData, hydrationData] = await Promise.all([
+      const [doseData, hydrationData, refillData] = await Promise.all([
         doseApi.today().catch(() => []),
         hydrationApi.todayEvents().catch(() => []),
+        refillApi.listActiveAlerts().catch(() => []),
       ]);
       
       // De-duplicate by eventId and sort by dueAtUtc
@@ -54,6 +56,7 @@ export function HomeScreen() {
       
       deDuped.sort((a, b) => compareAsc(parseISO(a.dueAtUtc), parseISO(b.dueAtUtc)));
       setReminders(deDuped);
+      setActiveRefills(refillData);
     } catch (_) {
       // Keep existing state
     } finally {
@@ -126,10 +129,29 @@ export function HomeScreen() {
                 <Text style={styles.greeting}>{getGreeting()} 👋</Text>
                 <Text style={styles.date}>{todayDateString()}</Text>
               </View>
-              <View style={styles.pill}>
-                <Text style={styles.pillText}>Today</Text>
-              </View>
             </View>
+
+            {/* Active Refill Warning Banners */}
+            {activeRefills.map((alert) => (
+              <View key={alert.id} style={styles.refillBanner}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.refillTitle}>⚠️ Low Stock: {alert.medicationName}</Text>
+                  <Text style={styles.refillSub}>
+                    Only {alert.remainingStock} units left. Est. depletion: {alert.expectedRunOutDate ? new Date(alert.expectedRunOutDate).toLocaleDateString("en-IN", { month: "short", day: "numeric" }) : "Soon"}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.refillDismissBtn}
+                  onPress={async () => {
+                    await refillApi.acknowledgeAlert(alert.id).catch(() => {});
+                    fetchReminders();
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.refillDismissBtnText}>Dismiss</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
 
             {/* Stats strip */}
             {adherenceRate !== null && (
@@ -328,5 +350,38 @@ const styles = StyleSheet.create({
   },
   fabIcon: {
     fontSize: 28,
+  },
+  refillBanner: {
+    backgroundColor: Colors.dangerLight,
+    borderColor: Colors.danger,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.base,
+  },
+  refillTitle: {
+    color: Colors.danger,
+    fontSize: FontSize.base,
+    fontWeight: FontWeight.semibold,
+    marginBottom: 2,
+  },
+  refillSub: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+  },
+  refillDismissBtn: {
+    backgroundColor: Colors.bgCard,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  refillDismissBtnText: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.medium,
   },
 });
