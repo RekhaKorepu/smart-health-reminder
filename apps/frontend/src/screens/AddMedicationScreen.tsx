@@ -178,6 +178,8 @@ export function AddMedicationScreen() {
   const [instructions, setInstructions] = useState("");
   const [stockCount, setStockCount] = useState("");
   const [refillThreshold, setRefillThreshold] = useState("");
+  const [refillLeadTimeDays, setRefillLeadTimeDays] = useState("3");
+  const [isCritical, setIsCritical] = useState(false);
 
   // Step 2: Schedule
   const [scheduleType, setScheduleType] = useState<"DAILY" | "WEEKLY">("DAILY");
@@ -206,6 +208,8 @@ export function AddMedicationScreen() {
         timezone: tz,
         stockCount: stockCount ? parseInt(stockCount, 10) : undefined,
         refillThreshold: refillThreshold ? parseInt(refillThreshold, 10) : undefined,
+        refillLeadTimeDays: refillLeadTimeDays ? parseInt(refillLeadTimeDays, 10) : undefined,
+        isCritical: isCritical,
       });
 
       await scheduleApi.create(med.id, {
@@ -255,6 +259,27 @@ export function AddMedicationScreen() {
             <InputField label="Instructions" value={instructions} onChangeText={setInstructions} placeholder="e.g., Take with food" multiline optional />
             <InputField label="Stock Count" value={stockCount} onChangeText={setStockCount} placeholder="e.g., 60" keyboardType="numeric" optional />
             <InputField label="Refill when below" value={refillThreshold} onChangeText={setRefillThreshold} placeholder="e.g., 10" keyboardType="numeric" optional />
+            <InputField label="Lead Time Alert (days)" value={refillLeadTimeDays} onChangeText={setRefillLeadTimeDays} placeholder="e.g., 3" keyboardType="numeric" optional />
+
+            <Text style={field.label}>Is Critical Medication?</Text>
+            <View style={[styles.optionRow, { marginBottom: Spacing.base }]}>
+              <TouchableOpacity
+                style={[styles.optionCard, isCritical && styles.optionCardActive]}
+                onPress={() => setIsCritical(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.optionIcon}>🚨</Text>
+                <Text style={[styles.optionLabel, isCritical && styles.optionLabelActive]}>Yes</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.optionCard, !isCritical && styles.optionCardActive]}
+                onPress={() => setIsCritical(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.optionIcon}>🛡️</Text>
+                <Text style={[styles.optionLabel, !isCritical && styles.optionLabelActive]}>No</Text>
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity
               style={[styles.primaryBtn, !canStep1 && styles.primaryBtnDisabled]}
@@ -351,6 +376,8 @@ export function AddMedicationScreen() {
               {instructions ? <ReviewRow label="Instructions" value={instructions} /> : null}
               {stockCount ? <ReviewRow label="Stock Count" value={`${stockCount} units`} /> : null}
               {refillThreshold ? <ReviewRow label="Refill Alert" value={`When below ${refillThreshold}`} /> : null}
+              {refillLeadTimeDays ? <ReviewRow label="Lead Time Alert" value={`${refillLeadTimeDays} days before`} /> : null}
+              <ReviewRow label="Is Critical?" value={isCritical ? "Yes 🚨" : "No"} />
               <View style={styles.reviewDivider} />
               <ReviewRow label="Frequency" value={scheduleType === "DAILY" ? "Every Day" : `Weekly: ${weekdays.map((d) => WEEKDAY_LABELS[d]).join(", ")}`} />
               <ReviewRow label="Time" value={TIME_SLOTS.find((s) => s.id === timeSlot)?.label ?? timeSlot} />
