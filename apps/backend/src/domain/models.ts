@@ -97,3 +97,81 @@ export interface RefillEvent extends AuditFields {
   caregiverNotificationEnabled: boolean;
   status: "PENDING" | "NOTIFIED" | "RESOLVED";
 }
+
+export type CaregiverLinkStatus = "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED";
+
+export interface CaregiverLinkPermissions {
+  viewMedications: boolean;
+  viewHydration: boolean;
+  receiveMissAlerts: boolean;
+}
+
+export interface CaregiverLink extends AuditFields {
+  id: string;
+  caregiverId: string;
+  dependentId: string;
+  status: CaregiverLinkStatus;
+  permissions: CaregiverLinkPermissions;
+}
+
+export interface LinkageToken {
+  id: string;
+  dependentId: string;
+  token: string;
+  expiresAtUtc: string;
+  isUsed: boolean;
+}
+
+export type CaregiverAlertChannel = "PUSH" | "SMS" | "WHATSAPP" | "VOICE";
+export type CaregiverAlertStatus = "PENDING" | "DISPATCHED" | "FAILED";
+
+export interface CaregiverAlert {
+  id: string;
+  linkId: string;
+  reminderEventId: string;
+  channel: CaregiverAlertChannel;
+  status: CaregiverAlertStatus;
+  recipientPhone: string;
+  dispatchedAtUtc: string;
+}
+
+export type DependentEmergencyStatus = "ACTIVE" | "RESOLVED";
+export type DependentEmergencyResolution = "DEPENDENT_TAKE" | "CAREGIVER_ACK" | "ADMIN";
+
+export interface DependentEmergency {
+  id: string;
+  dependentId: string;
+  medicationId: string;
+  missedEventIds: string[];
+  status: DependentEmergencyStatus;
+  resolvedBy?: DependentEmergencyResolution;
+  createdAtUtc: string;
+  resolvedAtUtc?: string | null;
+}
+
+export interface MedicationsWeeklySummary {
+  dueCount: number;
+  takenCount: number;
+  skippedCount: number;
+  missedCount: number;
+  rate: number;
+}
+
+export interface HydrationWeeklySummary {
+  targetDaysMet: number;
+  totalVolumeMl: number;
+  targetMl: number;
+  rate: number;
+}
+
+export interface WeeklySummary {
+  id: string;
+  caregiverId: string;
+  dependentId: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  medicationsSummary: MedicationsWeeklySummary;
+  hydrationSummary: HydrationWeeklySummary;
+  createdAtUtc: string;
+}
+
