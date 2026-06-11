@@ -10,6 +10,7 @@ import { adherenceRouter } from "./routes/adherence";
 import { hydrationRouter } from "./routes/hydration";
 import { refillRouter } from "./routes/refills";
 import { reminderRouter } from "./routes/reminders";
+import { caregiverRouter } from "./routes/caregivers";
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ app.use("/adherence", adherenceRouter);
 app.use("/hydration", hydrationRouter);
 app.use("/refills", refillRouter);
 app.use("/reminders", reminderRouter);
+app.use("/caregivers", caregiverRouter);
 
 // 404
 app.use((_req, res) => {

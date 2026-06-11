@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
 import type { ReminderEvent } from "../domain/models";
+import { handleDoseMissed } from "./caregiverService";
 
 interface EscalationStep {
   channel: "PUSH" | "SMS" | "WHATSAPP" | "VOICE";
@@ -76,6 +77,11 @@ export async function runReminderEscalation(db: Db): Promise<{ processedCount: n
         { event_id: event.eventId },
         { $set: { status: "MISSED", updated_at_utc: now.toISOString() } }
       );
+      // Trigger Caregiver support flow
+      const updatedEvent = { ...event, status: "MISSED" as const };
+      await handleDoseMissed(db, updatedEvent).catch((err) => {
+        console.error("Error calling handleDoseMissed:", err);
+      });
       continue;
     }
 
