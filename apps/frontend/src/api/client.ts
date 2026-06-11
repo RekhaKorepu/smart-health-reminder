@@ -18,7 +18,11 @@ const getBaseUrl = () => {
 };
 
 const BASE_URL = getBaseUrl();
-const USER_ID = "user-demo-001"; // Placeholder until auth is implemented (Phase 5)
+export let currentUserId = "user-demo-001"; // Default mock user
+
+export function setCurrentUserId(userId: string) {
+  currentUserId = userId;
+}
 
 async function apiFetch<T>(
   path: string,
@@ -28,7 +32,7 @@ async function apiFetch<T>(
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "x-user-id": USER_ID,
+      "x-user-id": currentUserId,
       ...(options.headers ?? {}),
     },
   });
@@ -245,4 +249,119 @@ export const refillApi = {
   evaluateEscalations: () =>
     apiFetch<{ ok: boolean }>("/reminders/evaluate-escalations", { method: "POST" }),
 };
+
+// ─── Caregiver Types & APIs ──────────────────────────────────────────────────
+
+export interface CaregiverLinkPermissions {
+  viewMedications: boolean;
+  viewHydration: boolean;
+  receiveMissAlerts: boolean;
+  viewClinicalNotes?: boolean;
+}
+
+export interface LinkageToken {
+  tokenId: string;
+  token: string;
+  expiresAtUtc: string;
+}
+
+export interface DependentSummary {
+  dependentId: string;
+  name: string;
+  medicationAdherenceRate: number | null;
+  hydrationProgressMl: number | null;
+  hydrationTargetMl: number | null;
+  hasActiveEmergencies: boolean;
+}
+
+export interface TimelineItem {
+  eventId: string;
+  type: "MEDICATION" | "HYDRATION";
+  title: string;
+  action?: "TAKEN" | "SKIPPED" | "MISSED" | "SNOOZED";
+  instructions?: string;
+  amountMl?: number;
+  timestamp: string;
+}
+
+export interface CaregiverAlert {
+  alertId: string;
+  dependentName: string;
+  medicationName: string;
+  dosageText: string;
+  missedAtUtc: string;
+  isCritical: boolean;
+  channelDispatched: string;
+}
+
+export interface DependentEmergency {
+  emergencyId: string;
+  dependentName: string;
+  medicationName: string;
+  missedDoseTimes: string[];
+  status: "ACTIVE" | "RESOLVED";
+  createdAtUtc: string;
+}
+
+export interface MedicationsWeeklySummary {
+  dueCount: number;
+  takenCount: number;
+  skippedCount: number;
+  missedCount: number;
+  rate: number;
+}
+
+export interface HydrationWeeklySummary {
+  targetDaysMet: number;
+  totalVolumeMl: number;
+  targetMl: number;
+  rate: number;
+}
+
+export interface WeeklySummary {
+  summaryId: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  medicationsSummary: MedicationsWeeklySummary | null;
+  hydrationSummary: HydrationWeeklySummary | null;
+}
+
+export const caregiverApi = {
+  generateToken: () =>
+    apiFetch<LinkageToken>("/caregivers/tokens/generate", { method: "POST" }),
+  requestLinkage: (token: string, permissions: CaregiverLinkPermissions) =>
+    apiFetch<{ linkId: string; dependentName: string; status: string }>("/caregivers/links/request", {
+      method: "POST",
+      body: JSON.stringify({ token, permissions }),
+    }),
+  approveLinkage: (linkId: string) =>
+    apiFetch<{ linkId: string; status: string }>(`/caregivers/links/${linkId}/approve`, { method: "POST" }),
+  declineLinkage: (linkId: string) =>
+    apiFetch<{ linkId: string; status: string }>(`/caregivers/links/${linkId}/decline`, { method: "POST" }),
+  listPendingLinks: () =>
+    apiFetch<any[]>("/caregivers/links/pending"),
+  listDependents: () =>
+    apiFetch<DependentSummary[]>("/caregivers/dependents"),
+  getTimeline: (dependentId: string) =>
+    apiFetch<{ dependentId: string; name: string; timeline: TimelineItem[] }>(
+      `/caregivers/dependents/${dependentId}/timeline`
+    ),
+  listAlerts: () =>
+    apiFetch<CaregiverAlert[]>("/caregivers/alerts"),
+  listEmergencies: () =>
+    apiFetch<DependentEmergency[]>("/caregivers/emergencies"),
+  resolveEmergency: (emergencyId: string) =>
+    apiFetch<{ emergencyId: string; status: string; resolvedBy: string }>(
+      `/caregivers/emergencies/${emergencyId}/resolve`,
+      { method: "POST" }
+    ),
+  getWeeklyReports: (dependentId: string, limit = 10) =>
+    apiFetch<WeeklySummary[]>(`/caregivers/dependents/${dependentId}/reports/weekly?limit=${limit}`),
+  compileWeekly: (date?: string) =>
+    apiFetch<{ ok: boolean; compiledCount: number }>("/caregivers/weekly-summaries/compile", {
+      method: "POST",
+      body: JSON.stringify({ date }),
+    }),
+};
+
 

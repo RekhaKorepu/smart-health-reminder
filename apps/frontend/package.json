@@ -2,7 +2,7 @@
   "name": "@smart-health/frontend",
   "version": "1.0.0",
   "private": true,
-  "main": "index.ts",
+  "main": "index.js",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
