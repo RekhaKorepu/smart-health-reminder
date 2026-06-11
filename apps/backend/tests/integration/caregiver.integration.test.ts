@@ -484,4 +484,72 @@ describe("Caregiver Support & Reporting - Phase 5 Integration Tests", () => {
     assert.equal(reports[0].hydrationSummary.totalVolumeMl, 6100);
     assert.equal(reports[0].hydrationSummary.rate, 29);
   });
+
+  // ─── 5. Pre-Dose Alerts ────────────────────────────────────────────────────
+
+  test("TC-PRE-DOSE-01: Dispatch pre-dose patient alert 5 minutes before scheduled dose", async () => {
+    // Isolate test data by clearing prior events
+    await db.collection("reminder_events").deleteMany({ user_id: DEP_ID });
+    await db.collection("delivery_attempts").deleteMany({});
+
+    // Set user to have WhatsApp active
+    await db.collection("users").updateOne(
+      { id: DEP_ID },
+      { $set: { whatsapp_active: true } }
+    );
+
+    // Create a reminder event scheduled exactly 5 minutes in the future
+    const now = new Date();
+    const dueIn5 = new Date(now.getTime() + 5 * 60_000);
+    const eventId = `dose-predose-${RUN_ID}`;
+
+    await db.collection("reminder_events").insertOne({
+      event_id: eventId,
+      event_type: "MEDICATION_DUE",
+      path: "MEDICATION",
+      status: "PENDING",
+      user_id: DEP_ID,
+      due_at_utc: dueIn5.toISOString(),
+      timezone: "Asia/Kolkata",
+      policy_id: "default",
+      payload: {
+        medication_id: MED_ID,
+        schedule_id: SCHED_ID,
+      },
+      created_at_utc: now.toISOString(),
+      updated_at_utc: now.toISOString(),
+    });
+
+    // Run the reminder engine escalation (which evaluates pre-dose alerts)
+    const { runReminderEscalation } = require("../../src/services/reminderEngine");
+    await runReminderEscalation(db);
+
+    // Verify a pre-dose delivery attempt was logged for WhatsApp
+    const attempt = await db.collection("delivery_attempts").findOne({
+      reminder_event_id: eventId,
+      channel: "PRE_DOSE_WHATSAPP"
+    });
+
+    assert.ok(attempt);
+    assert.equal(attempt.status, "SUCCESS");
+
+    // Clear delivery attempts and test fallback channel (when WhatsApp is inactive)
+    await db.collection("delivery_attempts").deleteMany({});
+    await db.collection("users").updateOne(
+      { id: DEP_ID },
+      { $set: { whatsapp_active: false } }
+    );
+
+    // Run engine again
+    await runReminderEscalation(db);
+
+    // Verify it fell back to direct voice call (PRE_DOSE_VOICE)
+    const fallbackAttempt = await db.collection("delivery_attempts").findOne({
+      reminder_event_id: eventId,
+      channel: "PRE_DOSE_VOICE"
+    });
+
+    assert.ok(fallbackAttempt);
+    assert.equal(fallbackAttempt.status, "SUCCESS");
+  });
 });
