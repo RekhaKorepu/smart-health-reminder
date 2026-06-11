@@ -5,6 +5,7 @@ import type { MedicationSchedule, ReminderEvent } from "../domain/models";
 import { validateMedicationSchedule } from "../domain/validation";
 import { transitionReminderStatus, shouldMarkReminderMissed } from "../domain/lifecycle";
 import { calculateExpectedRunOutDate, evaluateThresholdAlerts } from "./refillService";
+import { handleDoseMissed, autoResolveEmergencyOnTake } from "./caregiverService";
 
 // ─── Schedule helpers ────────────────────────────────────────────────────────
 
@@ -288,6 +289,12 @@ export async function applyDoseAction(
   // If confirmed, decrement stock count
   if (action === "CONFIRM" && existing.payload?.medication_id) {
     const medId = existing.payload.medication_id;
+    
+    // Auto-resolve emergency on subsequent take
+    await autoResolveEmergencyOnTake(db, userId, medId).catch((err) => {
+      console.error("Error auto-resolving emergency on take:", err);
+    });
+
     await db
       .collection("medications")
       .updateOne(
@@ -431,6 +438,24 @@ export async function markMissedDoseEvents(db: Db, userId: string): Promise<numb
         { event_id: e.event_id },
         { $set: { status: "MISSED", updated_at_utc: now } },
       );
+      
+      const reminderEvent: ReminderEvent = {
+        eventId: e.event_id,
+        eventType: e.event_type,
+        path: e.path,
+        status: "MISSED",
+        userId: e.user_id,
+        dueAtUtc: e.due_at_utc,
+        timezone: e.timezone,
+        policyId: e.policy_id,
+        payload: e.payload,
+        createdAtUtc: e.created_at_utc,
+        updatedAtUtc: now,
+      };
+      await handleDoseMissed(db, reminderEvent).catch((err) => {
+        console.error("Error calling handleDoseMissed:", err);
+      });
+
       marked++;
     }
   }

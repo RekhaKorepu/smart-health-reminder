@@ -9,6 +9,11 @@ import type {
   ReminderEventType,
   ScheduleType,
   TimeOfDaySlot,
+  CaregiverLink,
+  LinkageToken,
+  CaregiverAlert,
+  DependentEmergency,
+  WeeklySummary,
 } from "./models";
 
 export interface ValidationIssue {
@@ -300,3 +305,170 @@ export function validateRefillEvent(value: unknown): ValidationResult<RefillEven
 
   return finishValidation(issues, value as unknown as RefillEvent);
 }
+
+export function validateCaregiverLink(value: unknown): ValidationResult<CaregiverLink> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "CaregiverLink must be an object." }));
+  }
+
+  collectAuditIssues(value, issues);
+
+  if (!isNonEmptyString(value.id)) issues.push({ field: "id", message: "Required." });
+  if (!isNonEmptyString(value.caregiverId)) issues.push({ field: "caregiverId", message: "Required." });
+  if (!isNonEmptyString(value.dependentId)) issues.push({ field: "dependentId", message: "Required." });
+  
+  if (!["PENDING", "ACTIVE", "DECLINED", "REVOKED"].includes(String(value.status))) {
+    issues.push({ field: "status", message: "Must be PENDING, ACTIVE, DECLINED, or REVOKED." });
+  }
+
+  if (!isRecord(value.permissions)) {
+    issues.push({ field: "permissions", message: "Permissions must be an object." });
+  } else {
+    const p = value.permissions;
+    if (typeof p.viewMedications !== "boolean") {
+      issues.push({ field: "permissions.viewMedications", message: "Must be a boolean." });
+    }
+    if (typeof p.viewHydration !== "boolean") {
+      issues.push({ field: "permissions.viewHydration", message: "Must be a boolean." });
+    }
+    if (typeof p.receiveMissAlerts !== "boolean") {
+      issues.push({ field: "permissions.receiveMissAlerts", message: "Must be a boolean." });
+    }
+  }
+
+  return finishValidation(issues, value as unknown as CaregiverLink);
+}
+
+export function validateLinkageToken(value: unknown): ValidationResult<LinkageToken> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "LinkageToken must be an object." }));
+  }
+
+  if (!isNonEmptyString(value.id)) issues.push({ field: "id", message: "Required." });
+  if (!isNonEmptyString(value.dependentId)) issues.push({ field: "dependentId", message: "Required." });
+  if (!isNonEmptyString(value.token) || !/^\d{6}$/.test(String(value.token))) {
+    issues.push({ field: "token", message: "Must be a 6-digit string." });
+  }
+  if (!isIsoDateString(value.expiresAtUtc)) {
+    issues.push({ field: "expiresAtUtc", message: "Must be a valid UTC ISO datetime string." });
+  }
+  if (typeof value.isUsed !== "boolean") {
+    issues.push({ field: "isUsed", message: "Must be a boolean." });
+  }
+
+  return finishValidation(issues, value as unknown as LinkageToken);
+}
+
+export function validateCaregiverAlert(value: unknown): ValidationResult<CaregiverAlert> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "CaregiverAlert must be an object." }));
+  }
+
+  if (!isNonEmptyString(value.id)) issues.push({ field: "id", message: "Required." });
+  if (!isNonEmptyString(value.linkId)) issues.push({ field: "linkId", message: "Required." });
+  if (!isNonEmptyString(value.reminderEventId)) issues.push({ field: "reminderEventId", message: "Required." });
+  if (!["PUSH", "SMS", "WHATSAPP", "VOICE"].includes(String(value.channel))) {
+    issues.push({ field: "channel", message: "Must be PUSH, SMS, WHATSAPP, or VOICE." });
+  }
+  if (!["PENDING", "DISPATCHED", "FAILED"].includes(String(value.status))) {
+    issues.push({ field: "status", message: "Must be PENDING, DISPATCHED, or FAILED." });
+  }
+  if (!isNonEmptyString(value.recipientPhone)) {
+    issues.push({ field: "recipientPhone", message: "Required." });
+  }
+  if (!isIsoDateString(value.dispatchedAtUtc)) {
+    issues.push({ field: "dispatchedAtUtc", message: "Must be a valid UTC ISO datetime string." });
+  }
+
+  return finishValidation(issues, value as unknown as CaregiverAlert);
+}
+
+export function validateDependentEmergency(value: unknown): ValidationResult<DependentEmergency> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "DependentEmergency must be an object." }));
+  }
+
+  if (!isNonEmptyString(value.id)) issues.push({ field: "id", message: "Required." });
+  if (!isNonEmptyString(value.dependentId)) issues.push({ field: "dependentId", message: "Required." });
+  if (!isNonEmptyString(value.medicationId)) issues.push({ field: "medicationId", message: "Required." });
+  
+  if (!Array.isArray(value.missedEventIds) || value.missedEventIds.some(id => !isNonEmptyString(id))) {
+    issues.push({ field: "missedEventIds", message: "Must be an array of non-empty strings." });
+  }
+  
+  if (!["ACTIVE", "RESOLVED"].includes(String(value.status))) {
+    issues.push({ field: "status", message: "Must be ACTIVE or RESOLVED." });
+  }
+
+  if (value.resolvedBy !== undefined && !["DEPENDENT_TAKE", "CAREGIVER_ACK", "ADMIN"].includes(String(value.resolvedBy))) {
+    issues.push({ field: "resolvedBy", message: "Must be DEPENDENT_TAKE, CAREGIVER_ACK, or ADMIN." });
+  }
+
+  if (!isIsoDateString(value.createdAtUtc)) {
+    issues.push({ field: "createdAtUtc", message: "Must be a valid UTC ISO datetime string." });
+  }
+
+  if (value.resolvedAtUtc !== undefined && value.resolvedAtUtc !== null && !isIsoDateString(value.resolvedAtUtc)) {
+    issues.push({ field: "resolvedAtUtc", message: "Must be a valid UTC ISO datetime string or null." });
+  }
+
+  return finishValidation(issues, value as unknown as DependentEmergency);
+}
+
+export function validateWeeklySummary(value: unknown): ValidationResult<WeeklySummary> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "WeeklySummary must be an object." }));
+  }
+
+  if (!isNonEmptyString(value.id)) issues.push({ field: "id", message: "Required." });
+  if (!isNonEmptyString(value.caregiverId)) issues.push({ field: "caregiverId", message: "Required." });
+  if (!isNonEmptyString(value.dependentId)) issues.push({ field: "dependentId", message: "Required." });
+  if (!isNonEmptyString(value.weekStartDate) || !/^\d{4}-\d{2}-\d{2}$/.test(String(value.weekStartDate))) {
+    issues.push({ field: "weekStartDate", message: "Must be in YYYY-MM-DD format." });
+  }
+  if (!isNonEmptyString(value.weekEndDate) || !/^\d{4}-\d{2}-\d{2}$/.test(String(value.weekEndDate))) {
+    issues.push({ field: "weekEndDate", message: "Must be in YYYY-MM-DD format." });
+  }
+
+  if (!isRecord(value.medicationsSummary)) {
+    issues.push({ field: "medicationsSummary", message: "medicationsSummary must be an object." });
+  } else {
+    const m = value.medicationsSummary;
+    if (!isNonNegativeInteger(m.dueCount)) issues.push({ field: "medicationsSummary.dueCount", message: "Must be a non-negative integer." });
+    if (!isNonNegativeInteger(m.takenCount)) issues.push({ field: "medicationsSummary.takenCount", message: "Must be a non-negative integer." });
+    if (!isNonNegativeInteger(m.skippedCount)) issues.push({ field: "medicationsSummary.skippedCount", message: "Must be a non-negative integer." });
+    if (!isNonNegativeInteger(m.missedCount)) issues.push({ field: "medicationsSummary.missedCount", message: "Must be a non-negative integer." });
+    if (typeof m.rate !== "number" || m.rate < 0 || m.rate > 100) {
+      issues.push({ field: "medicationsSummary.rate", message: "Must be a percentage between 0 and 100." });
+    }
+  }
+
+  if (!isRecord(value.hydrationSummary)) {
+    issues.push({ field: "hydrationSummary", message: "hydrationSummary must be an object." });
+  } else {
+    const h = value.hydrationSummary;
+    if (!isNonNegativeInteger(h.targetDaysMet)) issues.push({ field: "hydrationSummary.targetDaysMet", message: "Must be a non-negative integer." });
+    if (!isNonNegativeInteger(h.totalVolumeMl)) issues.push({ field: "hydrationSummary.totalVolumeMl", message: "Must be a non-negative integer." });
+    if (!isNonNegativeInteger(h.targetMl)) issues.push({ field: "hydrationSummary.targetMl", message: "Must be a non-negative integer." });
+    if (typeof h.rate !== "number" || h.rate < 0 || h.rate > 100) {
+      issues.push({ field: "hydrationSummary.rate", message: "Must be a percentage between 0 and 100." });
+    }
+  }
+
+  if (!isIsoDateString(value.createdAtUtc)) {
+    issues.push({ field: "createdAtUtc", message: "Must be a valid UTC ISO datetime string." });
+  }
+
+  return finishValidation(issues, value as unknown as WeeklySummary);
+}
+

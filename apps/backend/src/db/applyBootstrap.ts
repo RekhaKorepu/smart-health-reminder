@@ -21,7 +21,20 @@ export async function applyBootstrap(db: Db): Promise<BootstrapResult[]> {
         sparse: idx.sparse ?? false,
       }));
 
-      await collection.createIndexes(indexSpecs);
+      try {
+        await collection.createIndexes(indexSpecs);
+      } catch (err: any) {
+        if (err.message && err.message.includes("existing index")) {
+          for (const spec of indexSpecs) {
+            try {
+              await collection.dropIndex(spec.name);
+            } catch {}
+          }
+          await collection.createIndexes(indexSpecs);
+        } else {
+          throw err;
+        }
+      }
       results.push({ collection: item.collection, indexesCreated: indexSpecs.length });
     } catch (err) {
       results.push({

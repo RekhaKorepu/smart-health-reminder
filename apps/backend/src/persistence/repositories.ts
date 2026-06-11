@@ -51,6 +51,49 @@ export const REPOSITORY_BOUNDARIES: RepositoryBoundarySpec[] = [
       { name: "listByEventId", purpose: "Fetch confirmations for a reminder event." },
     ],
   },
+  {
+    name: "CaregiverLinkRepository",
+    entity: "CaregiverLink",
+    methods: [
+      { name: "create", purpose: "Create a caregiver-dependent linkage." },
+      { name: "getLink", purpose: "Fetch linkage status and details." },
+      { name: "updateStatus", purpose: "Transition status of a link." },
+    ],
+  },
+  {
+    name: "LinkageTokenRepository",
+    entity: "LinkageToken",
+    methods: [
+      { name: "create", purpose: "Generate a new verification token." },
+      { name: "getByToken", purpose: "Fetch linkage token details." },
+      { name: "markAsUsed", purpose: "Mark a token as consumed." },
+    ],
+  },
+  {
+    name: "CaregiverAlertRepository",
+    entity: "CaregiverAlert",
+    methods: [
+      { name: "create", purpose: "Log a caregiver missed dose alert." },
+      { name: "listByCaregiver", purpose: "Fetch alerts dispatched to a caregiver." },
+    ],
+  },
+  {
+    name: "DependentEmergencyRepository",
+    entity: "DependentEmergency",
+    methods: [
+      { name: "create", purpose: "Log a new active emergency." },
+      { name: "listActiveByCaregiver", purpose: "Fetch active emergencies for linked dependents." },
+      { name: "resolve", purpose: "Resolve/Acknowledge an emergency." },
+    ],
+  },
+  {
+    name: "WeeklySummaryRepository",
+    entity: "WeeklySummary",
+    methods: [
+      { name: "create", purpose: "Store weekly compliance metrics." },
+      { name: "listByCaregiverAndDependent", purpose: "Fetch historical compliance reports." },
+    ],
+  },
 ];
 
 export { REMINDER_STATUS_TRANSITION_GUARDS };

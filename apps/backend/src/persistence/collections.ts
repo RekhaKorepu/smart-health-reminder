@@ -14,7 +14,7 @@ export const COLLECTION_SPECS: CollectionSpec[] = [
     indexes: [
       {
         name: "caregiver_links_pair_unique",
-        key: { caregiver_user_id: 1, dependent_user_id: 1 },
+        key: { caregiver_id: 1, dependent_id: 1 },
         unique: true,
       },
     ],
@@ -141,6 +141,47 @@ export const COLLECTION_SPECS: CollectionSpec[] = [
       {
         name: "audit_logs_entity_timestamp_lookup",
         key: { entity_type: 1, entity_id: 1, created_at_utc: -1 },
+      },
+    ],
+  },
+  {
+    name: "linkage_tokens",
+    description: "Verification tokens to authorize caregiver linking.",
+    primaryUse: "Short-lived secure linkage setup.",
+    indexes: [
+      { name: "linkage_tokens_id_unique", key: { id: 1 }, unique: true },
+      { name: "linkage_tokens_token_unique", key: { token: 1 }, unique: true },
+      { name: "linkage_tokens_lookup", key: { dependent_id: 1, is_used: 1 } },
+    ],
+  },
+  {
+    name: "caregiver_alerts",
+    description: "Dispatched missed dose alerts for caregivers.",
+    primaryUse: "Auditing missed dose notification channels.",
+    indexes: [
+      { name: "caregiver_alerts_id_unique", key: { id: 1 }, unique: true },
+      { name: "caregiver_alerts_link_lookup", key: { link_id: 1, dispatched_at_utc: -1 } },
+      { name: "caregiver_alerts_event_lookup", key: { reminder_event_id: 1 } },
+    ],
+  },
+  {
+    name: "dependent_emergencies",
+    description: "Active emergency flags for consecutive missed doses.",
+    primaryUse: "Urgent escalation tracking and resolution.",
+    indexes: [
+      { name: "dependent_emergencies_id_unique", key: { id: 1 }, unique: true },
+      { name: "dependent_emergencies_status_lookup", key: { dependent_id: 1, status: 1 } },
+    ],
+  },
+  {
+    name: "weekly_summaries",
+    description: "Weekly aggregated compliance summaries.",
+    primaryUse: "Caregiver progress monitoring and historical compare.",
+    indexes: [
+      { name: "weekly_summaries_id_unique", key: { id: 1 }, unique: true },
+      {
+        name: "weekly_summaries_lookup",
+        key: { caregiver_id: 1, dependent_id: 1, week_start_date: -1 },
       },
     ],
   },

@@ -11,7 +11,11 @@ export type CollectionName =
   | "confirmation_events"
   | "delivery_attempts"
   | "escalation_policies"
-  | "audit_logs";
+  | "audit_logs"
+  | "linkage_tokens"
+  | "caregiver_alerts"
+  | "dependent_emergencies"
+  | "weekly_summaries";
 
 export type IndexDirection = 1 | -1;
 
