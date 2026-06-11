@@ -38,6 +38,10 @@ const COLLECTIONS_TO_CLEANUP = [
   "refill_events",
   "caregiver_links",
   "delivery_attempts",
+  "linkage_tokens",
+  "caregiver_alerts",
+  "dependent_emergencies",
+  "weekly_summaries",
 ] as const;
 
 if (!uri) {
@@ -271,15 +275,15 @@ it("can insert a valid RefillEvent document", async (db) => {
 it("caregiver_links rejects duplicate caregiver-dependent pair", async (db) => {
   const col = db.collection("caregiver_links");
   await col.insertOne({
-    caregiver_user_id: CAREGIVER_ID,
-    dependent_user_id: DEPENDENT_ID,
+    caregiver_id: CAREGIVER_ID,
+    dependent_id: DEPENDENT_ID,
     created_at_utc: now(),
   });
   await assert.rejects(
     () =>
       col.insertOne({
-        caregiver_user_id: CAREGIVER_ID,
-        dependent_user_id: DEPENDENT_ID,
+        caregiver_id: CAREGIVER_ID,
+        dependent_id: DEPENDENT_ID,
         created_at_utc: now(),
       }),
     (err: Error) => {
@@ -392,8 +396,8 @@ async function main() {
         { id: { $regex: RUN_ID } },
         { event_id: { $regex: RUN_ID } },
         { reminder_event_id: { $regex: RUN_ID } },
-        { caregiver_user_id: { $regex: RUN_ID } },
-        { dependent_user_id: { $regex: RUN_ID } },
+        { caregiver_id: { $regex: RUN_ID } },
+        { dependent_id: { $regex: RUN_ID } },
         { medication_id: { $regex: RUN_ID } },
       ]});
     } catch {
