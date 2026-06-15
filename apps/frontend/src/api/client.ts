@@ -19,9 +19,14 @@ const getBaseUrl = () => {
 
 const BASE_URL = getBaseUrl();
 export let currentUserId = "user-demo-001"; // Default mock user
+export let authToken = ""; // Active auth JWT token
 
 export function setCurrentUserId(userId: string) {
   currentUserId = userId;
+}
+
+export function setAuthToken(token: string) {
+  authToken = token;
 }
 
 async function apiFetch<T>(
@@ -33,6 +38,7 @@ async function apiFetch<T>(
     headers: {
       "Content-Type": "application/json",
       "x-user-id": currentUserId,
+      ...(authToken ? { "Authorization": `Bearer ${authToken}` } : {}),
       ...(options.headers ?? {}),
     },
   });
@@ -361,6 +367,19 @@ export const caregiverApi = {
     apiFetch<{ ok: boolean; compiledCount: number }>("/caregivers/weekly-summaries/compile", {
       method: "POST",
       body: JSON.stringify({ date }),
+    }),
+};
+
+export const authApi = {
+  register: (body: any) =>
+    apiFetch<{ success: boolean; token: string; user: any }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  login: (body: any) =>
+    apiFetch<{ success: boolean; token: string; user: any }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
 };
 
