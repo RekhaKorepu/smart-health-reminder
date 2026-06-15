@@ -11,6 +11,8 @@ import { hydrationRouter } from "./routes/hydration";
 import { refillRouter } from "./routes/refills";
 import { reminderRouter } from "./routes/reminders";
 import { caregiverRouter } from "./routes/caregivers";
+import { authRouter } from "./routes/auth";
+import { requireAuth } from "./middleware/auth";
 
 dotenv.config();
 
@@ -25,14 +27,15 @@ app.get("/health", (_req, res) => {
 });
 
 // Routes
-app.use("/medications", medicationRouter);
-app.use("/medications", scheduleRouter);
-app.use("/doses", doseRouter);
-app.use("/adherence", adherenceRouter);
-app.use("/hydration", hydrationRouter);
-app.use("/refills", refillRouter);
-app.use("/reminders", reminderRouter);
-app.use("/caregivers", caregiverRouter);
+app.use("/auth", authRouter);
+app.use("/medications", requireAuth, medicationRouter);
+app.use("/medications", requireAuth, scheduleRouter);
+app.use("/doses", requireAuth, doseRouter);
+app.use("/adherence", requireAuth, adherenceRouter);
+app.use("/hydration", requireAuth, hydrationRouter);
+app.use("/refills", requireAuth, refillRouter);
+app.use("/reminders", requireAuth, reminderRouter);
+app.use("/caregivers", requireAuth, caregiverRouter);
 
 // 404
 app.use((_req, res) => {

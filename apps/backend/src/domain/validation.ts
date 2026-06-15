@@ -472,3 +472,59 @@ export function validateWeeklySummary(value: unknown): ValidationResult<WeeklySu
   return finishValidation(issues, value as unknown as WeeklySummary);
 }
 
+export interface RegisterInput {
+  name: string;
+  phoneNumber: string;
+  password: string;
+  role: "DEPENDENT" | "CAREGIVER";
+}
+
+export interface LoginInput {
+  phoneNumber: string;
+  password: string;
+}
+
+export function validateRegisterInput(value: unknown): ValidationResult<RegisterInput> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "Register input must be an object." }));
+  }
+
+  if (!isNonEmptyString(value.name) || value.name.trim().length < 2) {
+    issues.push({ field: "name", message: "Name must be at least 2 characters." });
+  }
+
+  if (!isNonEmptyString(value.phoneNumber) || !/^\+[1-9]\d{1,14}$/.test(value.phoneNumber)) {
+    issues.push({ field: "phoneNumber", message: "Phone number must be in E.164 format (e.g. +15551112222)." });
+  }
+
+  if (!isNonEmptyString(value.password) || value.password.length < 8) {
+    issues.push({ field: "password", message: "Password must be at least 8 characters." });
+  }
+
+  if (value.role !== "DEPENDENT" && value.role !== "CAREGIVER") {
+    issues.push({ field: "role", message: "Role must be DEPENDENT or CAREGIVER." });
+  }
+
+  return finishValidation(issues, value as unknown as RegisterInput);
+}
+
+export function validateLoginInput(value: unknown): ValidationResult<LoginInput> {
+  const issues: ValidationIssue[] = [];
+
+  if (!isRecord(value)) {
+    return finishValidation(issues.concat({ field: "root", message: "Login input must be an object." }));
+  }
+
+  if (!isNonEmptyString(value.phoneNumber)) {
+    issues.push({ field: "phoneNumber", message: "Required." });
+  }
+
+  if (!isNonEmptyString(value.password)) {
+    issues.push({ field: "password", message: "Required." });
+  }
+
+  return finishValidation(issues, value as unknown as LoginInput);
+}
+

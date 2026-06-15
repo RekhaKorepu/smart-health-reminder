@@ -5,7 +5,10 @@ export const COLLECTION_SPECS: CollectionSpec[] = [
     name: "users",
     description: "Primary user and caregiver identities.",
     primaryUse: "Auth-bound profile and role access.",
-    indexes: [{ name: "users_id_unique", key: { id: 1 }, unique: true }],
+    indexes: [
+      { name: "users_id_unique", key: { id: 1 }, unique: true },
+      { name: "users_phone_number_unique", key: { phone_number: 1 }, unique: true },
+    ],
   },
   {
     name: "caregiver_links",
